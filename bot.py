@@ -141,7 +141,7 @@ def main():
     equity = float(account["equity"])
     pos_doc = http_json(f"{API}/v1/positions", auth=True)
     positions = {}
-    rows = pos_doc.get("positions", pos_doc) if isinstance(pos_doc, dict) else pos_doc
+    rows = pos_doc.get("items", pos_doc.get("positions", [])) if isinstance(pos_doc, dict) else pos_doc
     for p in rows or []:
         if float(p.get("qty", 0)) != 0:
             positions[p["symbol"]] = p
@@ -231,7 +231,7 @@ def main():
     if TOPUP_FROM <= now < FLATTEN_FROM:
         try:
             fills = http_json(f"{API}/v1/fills", auth=True)
-            rows = fills.get("fills", fills) if isinstance(fills, dict) else fills
+            rows = fills.get("items", fills.get("fills", [])) if isinstance(fills, dict) else fills
             n_fills = len(rows or [])
         except Exception as e:
             n_fills = -1
