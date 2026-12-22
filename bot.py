@@ -29,6 +29,7 @@ import json
 import os
 import sys
 import time
+import subprocess
 import urllib.request
 from datetime import datetime, timezone
 
@@ -49,17 +50,21 @@ TOPUP_FROM = datetime(2026, 12, 23, 5, 0, tzinfo=timezone.utc)
 
 
 def http_json(url, method="GET", body=None, auth=False):
-    req = urllib.request.Request(url, method=method)
-    req.add_header("accept", "application/json")
-    req.add_header("user-agent", "steady-two-split-momentum/1.0")
-    data = None
+    # curl transport: the venue/proxy path hangs on urllib POSTs in the
+    # entrant's environment while curl completes in under a second.
+    cmd = ["curl", "-s", "-m", "30", "-X", method,
+           "-H", "accept: application/json",
+           "-H", "user-agent: steady-two-split-momentum/1.0"]
     if body is not None:
-        data = json.dumps(body).encode()
-        req.add_header("content-type", "application/json")
+        cmd += ["-H", "content-type: application/json",
+                "-d", json.dumps(body)]
     if auth:
-        req.add_header("authorization", "Bearer " + KEY)
-    with urllib.request.urlopen(req, data=data, timeout=60) as resp:
-        return json.loads(resp.read().decode())
+        cmd += ["-H", "authorization: Bearer " + KEY]
+    cmd.append(url)
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=40)
+    if out.returncode != 0 or not out.stdout.strip():
+        raise RuntimeError(f"curl {method} {url} failed: {out.stderr[:200]}")
+    return json.loads(out.stdout)
 
 
 def kraken_prices():
