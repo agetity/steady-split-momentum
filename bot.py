@@ -58,7 +58,7 @@ def http_json(url, method="GET", body=None, auth=False):
         req.add_header("content-type", "application/json")
     if auth:
         req.add_header("authorization", "Bearer " + KEY)
-    with urllib.request.urlopen(req, data=data, timeout=30) as resp:
+    with urllib.request.urlopen(req, data=data, timeout=60) as resp:
         return json.loads(resp.read().decode())
 
 
@@ -111,7 +111,12 @@ def place_order(st, symbol, side, qty, order_type="market", stop_price=None):
             "time_in_force": "gtc"}
     if stop_price is not None:
         body["stop_price"] = f"{stop_price:.2f}"
-    res = http_json(f"{API}/v1/orders", "POST", body, auth=True)
+    try:
+        res = http_json(f"{API}/v1/orders", "POST", body, auth=True)
+    except Exception:
+        # Same client_order_id: the venue treats the retry as idempotent.
+        time.sleep(3)
+        res = http_json(f"{API}/v1/orders", "POST", body, auth=True)
     order = res.get("order", res)
     print(f"order {cid} {side} {qty:.6f} {symbol} {order_type} "
           f"-> {order.get('status')} id={order.get('id')}")
